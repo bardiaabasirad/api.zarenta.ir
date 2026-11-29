@@ -16,4 +16,13 @@ class PageController extends Controller
 
         return response()->json($page);
     }
+
+    public function pnlTerms()
+    {
+        $page = Cache::remember('pnl_terms_page', 60 * 24 * 30, function () {
+            return Page::where('slug', 'pnl-terms')->firstOrFail();
+        });
+
+        return response()->json($page);
+    }
 }

@@ -338,8 +338,10 @@ Route::prefix('v1/admin')
         Route::get('pages/about', [PageController::class, 'about']);
         Route::get('pages/contact', [PageController::class, 'contact']);
         Route::get('pages/terms', [PageController::class, 'terms']);
+        Route::get('pages/pnl-terms', [PageController::class, 'pnlTerms']);
         Route::patch('pages/update-about', [PageController::class, 'updateAbout']);
         Route::patch('pages/update-terms', [PageController::class, 'updateTerms']);
+        Route::patch('pages/update-pnl-terms', [PageController::class, 'updatePnlTerms']);
         // Users
         Route::get('users', [UserController::class, 'index']);
         Route::patch('users/{user}', [UserController::class, 'update']);

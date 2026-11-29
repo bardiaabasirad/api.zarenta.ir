@@ -25,6 +25,9 @@ class PageController extends Controller
             'terms' => [
                 'page' => Page::where('slug','terms')->firstOrFail()
             ],
+            'pnl_terms' => [
+                'page' => Page::where('slug', 'pnl-terms')->firstOrFail()
+            ],
         ]);
     }
 
@@ -43,6 +46,11 @@ class PageController extends Controller
     public function terms()
     {
         return response()->json(Page::where('slug', 'terms')->firstOrFail());
+    }
+
+    public function pnlTerms()
+    {
+        return response()->json(Page::where('slug', 'pnl-terms')->firstOrFail());
     }
 
     public function updateAbout(PageAboutUpdateRequest $request)
@@ -68,6 +76,19 @@ class PageController extends Controller
 
         return response()->json([
             'message' => __('messages.the_terms_page_has_been_successfully_updated'),
+        ]);
+    }
+
+    public function updatePnlTerms(PageTermsUpdateRequest $request)
+    {
+        Page::where('slug', 'pnl-terms')->update([
+            'body' => $request->body
+        ]);
+
+        Cache::forget('pnl_terms_page');
+
+        return response()->json([
+            'message' => __('messages.the_pnl_terms_page_has_been_successfully_updated'),
         ]);
     }
 }

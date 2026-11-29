@@ -113,6 +113,7 @@ Route::prefix('v1')->middleware(['user.activity'])->group(function () {
     Route::get('contact-info', [SettingController::class, 'contactInfo']);
     // pages
     Route::get('pages/terms', [PageController::class, 'terms']);
+    Route::get('pages/pnl-terms', [PageController::class, 'pnlTerms']);
     // products
     Route::get('products', [ProductController::class, 'index']);
     Route::get('products/{product}', [ProductController::class, 'show']);

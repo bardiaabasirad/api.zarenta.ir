@@ -32,6 +32,7 @@ return [
         'content-type',
         'x-requested-with',
         'x-xsrf-token',
+        'x-live-chat-token',
         'ngsw-bypass',
     ],
 

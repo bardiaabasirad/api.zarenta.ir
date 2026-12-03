@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Admin;
 use App\Models\Banner;
 use App\Models\Category;
+use App\Models\LiveChatVisitor;
 use App\Models\MetalTrader;
 use App\Models\Order;
 use App\Models\User;
@@ -38,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
             'widget' => Widget::class,
             'banner' => Banner::class,
             'category' => Category::class,
+            'live_chat_visitor' => LiveChatVisitor::class,
         ]);
 
         RateLimiter::for('api', function (Request $request) {

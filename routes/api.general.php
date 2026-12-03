@@ -16,6 +16,7 @@ use App\Http\Controllers\api\v1\general\SearchController;
 use App\Http\Controllers\api\v1\general\PageController;
 use App\Http\Controllers\api\v1\general\SettingController;
 use App\Http\Controllers\api\v1\general\SupportTicketController;
+use App\Http\Controllers\api\v1\general\LiveChatController;
 use App\Http\Controllers\api\v1\general\RateController;
 use App\Http\Controllers\api\v1\general\TransactionController;
 use App\Http\Controllers\api\v1\general\UserController;
@@ -101,6 +102,23 @@ Route::prefix('v1')->middleware(['user.activity'])->group(function () {
 
     Route::post('check-cart', [CartController::class, 'checkCart']);
     Route::post('check-cart-with-payment-gateways', [CartController::class, 'checkCartWithPaymentGateways']);
+
+    // Live chat (guest + optional authenticated participant)
+    Route::prefix('live-chat')->group(function () {
+        Route::get('operators', [LiveChatController::class, 'operators']);
+        Route::post('session', [LiveChatController::class, 'session'])
+            ->middleware('throttle:30,1,live-chat-session');
+
+        Route::middleware(['live-chat.visitor'])->group(function () {
+            Route::post('broadcasting/auth', [LiveChatController::class, 'broadcastAuth']);
+            Route::post('conversation', [LiveChatController::class, 'conversation'])
+                ->middleware('throttle:20,1,live-chat-conversation');
+            Route::get('conversation/{conversation}', [LiveChatController::class, 'show']);
+            Route::post('conversation/{conversation}/messages', [LiveChatController::class, 'send'])
+                ->middleware('throttle:60,1,live-chat-send');
+            Route::post('conversation/{conversation}/close', [LiveChatController::class, 'close']);
+        });
+    });
 
     // images
     Route::get('images/{path}', [ImageInterventionController::class, 'show'])

@@ -51,6 +51,7 @@ use App\Http\Controllers\api\v1\admin\ShippingMethodController;
 use App\Http\Controllers\api\v1\admin\SizeUnitController;
 use App\Http\Controllers\api\v1\admin\SliderController;
 use App\Http\Controllers\api\v1\admin\SupportTicketController;
+use App\Http\Controllers\api\v1\admin\LiveChatController;
 use App\Http\Controllers\api\v1\admin\TokenController;
 use App\Http\Controllers\api\v1\admin\UserController;
 use App\Http\Controllers\api\v1\admin\VarietyController;
@@ -190,6 +191,9 @@ Route::prefix('v1/admin')
         Route::get('tokens', [TokenController::class, 'index']);
         Route::delete('tokens/{token}', [TokenController::class, 'destroy']);
         Route::get('info', [AdminController::class, 'info']);
+        Route::patch('profile', [AdminController::class, 'updateProfile']);
+        Route::post('profile/avatar', [AdminController::class, 'uploadAvatar']);
+        Route::delete('profile/avatar', [AdminController::class, 'deleteAvatar']);
         // products
         Route::get('products', [ProductController::class, 'index']);
         Route::post('products', [ProductController::class, 'store']);
@@ -288,6 +292,19 @@ Route::prefix('v1/admin')
             Route::get('/', [SupportTicketController::class, 'index']);
             Route::get('{ticket}', [SupportTicketController::class, 'show']);
             Route::post('{ticket}/reply', [SupportTicketController::class, 'reply']);
+        });
+
+        // live chat inbox
+        Route::prefix('live-chat')->group(function () {
+            Route::get('unread-count', [LiveChatController::class, 'unreadCount']);
+            Route::post('availability', [LiveChatController::class, 'availability']);
+            Route::post('heartbeat', [LiveChatController::class, 'heartbeat']);
+            Route::get('/', [LiveChatController::class, 'index']);
+            Route::get('{conversation}', [LiveChatController::class, 'show']);
+            Route::post('{conversation}/reply', [LiveChatController::class, 'reply']);
+            Route::post('{conversation}/close', [LiveChatController::class, 'close']);
+            Route::post('{conversation}/assign', [LiveChatController::class, 'assign']);
+            Route::delete('{conversation}', [LiveChatController::class, 'destroy']);
         });
 
         // Gateways

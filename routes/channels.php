@@ -129,3 +129,39 @@ Broadcast::channel('online-users', function ($user) {
 Broadcast::channel('notifications-admin-{adminId}', function ($user, $adminId) {
     return (int) $user->id === (int) $adminId;
 }, ['guards' => ['admin-api']]);
+
+/*
+|--------------------------------------------------------------------------
+| Live Chat Channels
+|--------------------------------------------------------------------------
+*/
+
+// Operator inbox feed
+Broadcast::channel('live-chat.inbox', function ($user) {
+    return $user instanceof Admin && $user->isAbleTo('manage-live-chat');
+}, ['guards' => ['admin-api']]);
+
+// Conversation room (admins with permission; visitors use dedicated auth endpoint)
+Broadcast::channel('live-chat.{conversationId}', function ($user, $conversationId) {
+    if ($user instanceof Admin && $user->isAbleTo('manage-live-chat')) {
+        return true;
+    }
+
+    if ($user instanceof User) {
+        return \App\Models\LiveChatConversation::query()
+            ->where('id', $conversationId)
+            ->where('participant_type', (new User())->getMorphClass())
+            ->where('participant_id', $user->id)
+            ->exists();
+    }
+
+    if ($user instanceof MetalTrader) {
+        return \App\Models\LiveChatConversation::query()
+            ->where('id', $conversationId)
+            ->where('participant_type', (new MetalTrader())->getMorphClass())
+            ->where('participant_id', $user->id)
+            ->exists();
+    }
+
+    return false;
+}, ['guards' => ['admin-api', 'user-api', 'metal-trader-api']]);

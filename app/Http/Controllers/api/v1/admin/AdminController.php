@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\api\v1\admin;
 
+use App\Events\LiveChatOperatorsUpdated;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AdminAvatarUploadRequest;
 use App\Http\Requests\StoreAdminRequest;
+use App\Http\Requests\UpdateAdminProfileRequest;
 use App\Http\Requests\UpdateAdminRequest;
 use App\Models\Admin;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Services\LiveChatService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -92,9 +96,13 @@ class AdminController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $image = $request->file('image');
-            $path = Storage::put('operators', $image);
+            $previousAvatar = $staff->avatar;
+            $path = Storage::put('operators', $request->file('image'));
             $attributes['avatar'] = $path;
+
+            if ($previousAvatar && Storage::exists($previousAvatar)) {
+                Storage::delete($previousAvatar);
+            }
         }
 
         if (!empty($attributes)) {
@@ -109,6 +117,8 @@ class AdminController extends Controller
             $staff->syncPermissions($request->input('permissions', []));
         }
 
+        $this->broadcastOperatorsIfNeeded($staff->fresh());
+
         return response()->json([
             'staff' => $staff->load('roles', 'permissions'),
             'message' => trans('messages.the_operator_has_been_successfully_updated'),
@@ -120,5 +130,87 @@ class AdminController extends Controller
         return response()->json(
             Auth::guard('admin-api')->user()->only(['id', 'full_name', 'avatar', 'phone'])
         );
+    }
+
+    public function updateProfile(UpdateAdminProfileRequest $request): JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = Auth::guard('admin-api')->user();
+        $attributes = Arr::except($request->validated(), ['password']);
+
+        if ($request->filled('password')) {
+            $attributes['password'] = bcrypt($request->input('password'));
+        }
+
+        if (!empty($attributes)) {
+            $admin->update($attributes);
+        }
+
+        $this->broadcastOperatorsIfNeeded($admin->fresh());
+
+        return response()->json([
+            'data' => $admin->fresh()->only(['id', 'full_name', 'avatar', 'phone']),
+            'message' => 'حساب کاربری با موفقیت به‌روزرسانی شد',
+        ]);
+    }
+
+    public function uploadAvatar(AdminAvatarUploadRequest $request): JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = Auth::guard('admin-api')->user();
+
+        $previousAvatar = $admin->avatar;
+        $path = Storage::put('operators', $request->file('image'));
+        $admin->update(['avatar' => $path]);
+
+        if ($previousAvatar && Storage::exists($previousAvatar)) {
+            Storage::delete($previousAvatar);
+        }
+
+        $this->broadcastOperatorsIfNeeded($admin->fresh());
+
+        return response()->json([
+            'data' => [
+                'avatar' => $path,
+                'admin' => $admin->fresh()->only(['id', 'full_name', 'avatar', 'phone']),
+            ],
+            'message' => 'تصویر پروفایل با موفقیت به‌روزرسانی شد',
+        ]);
+    }
+
+    public function deleteAvatar(): JsonResponse
+    {
+        /** @var Admin $admin */
+        $admin = Auth::guard('admin-api')->user();
+        $previousAvatar = $admin->avatar;
+
+        if ($previousAvatar) {
+            $admin->update(['avatar' => null]);
+
+            if (Storage::exists($previousAvatar)) {
+                Storage::delete($previousAvatar);
+            }
+        }
+
+        $this->broadcastOperatorsIfNeeded($admin->fresh());
+
+        return response()->json([
+            'data' => [
+                'avatar' => null,
+                'admin' => $admin->fresh()->only(['id', 'full_name', 'avatar', 'phone']),
+            ],
+            'message' => 'تصویر پروفایل حذف شد',
+        ]);
+    }
+
+    private function broadcastOperatorsIfNeeded(?Admin $admin): void
+    {
+        if (!$admin?->live_chat_available) {
+            return;
+        }
+
+        $liveChat = app(LiveChatService::class);
+        $liveChat->refreshOperatorsCache();
+        event(new LiveChatOperatorsUpdated($liveChat->availableOperators()));
     }
 }

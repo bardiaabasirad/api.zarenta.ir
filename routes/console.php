@@ -26,6 +26,11 @@ Schedule::job(new \App\Jobs\AutoCloseStaleSupportTicketsJob)
     ->hourly()
     ->withoutOverlapping(30);
 
+Schedule::job(new \App\Jobs\PurgeStaleLiveChatConversationsJob)
+    ->timezone('Asia/Tehran')
+    ->dailyAt('00:15')
+    ->withoutOverlapping(60);
+
 Schedule::command('orders:cancel-unpaid')
     ->everyMinute()
     ->runInBackground();

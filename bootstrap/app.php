@@ -33,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'iran.only' => \App\Http\Middleware\IranOnly::class,
             'abilities' => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
             'ability' => \Laravel\Sanctum\Http\Middleware\CheckForAnyAbility::class,
+            'live-chat.visitor' => \App\Http\Middleware\AuthenticateLiveChatVisitor::class,
         ]);
 
         $middleware->redirectGuestsTo('/');

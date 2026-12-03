@@ -6,6 +6,7 @@ use App\Constants\LiveChatStatus;
 use App\Events\LiveChatConversationUpdated;
 use App\Events\LiveChatMessageCreated;
 use App\Events\LiveChatOperatorsUpdated;
+use App\Events\SidebarUpdate;
 use App\Models\Admin;
 use App\Models\LiveChatConversation;
 use App\Models\LiveChatMessage;
@@ -184,6 +185,7 @@ class LiveChatService
 
             event(new LiveChatMessageCreated($message, $conversation));
             event(new LiveChatConversationUpdated($conversation, 'message'));
+            $this->broadcastUnreadBadge($sender instanceof Admin ? 'none' : 'created');
 
             return $message;
         });
@@ -210,11 +212,12 @@ class LiveChatService
         ]);
 
         event(new LiveChatConversationUpdated($conversation, 'closed'));
+        $this->broadcastUnreadBadge();
 
         return $conversation;
     }
 
-    public function deleteConversation(LiveChatConversation $conversation): void
+    public function deleteConversation(LiveChatConversation $conversation, bool $broadcastBadge = true): void
     {
         DB::transaction(function () use ($conversation) {
             $conversation->loadMissing([
@@ -253,6 +256,10 @@ class LiveChatService
                 }
             }
         });
+
+        if ($broadcastBadge) {
+            $this->broadcastUnreadBadge();
+        }
     }
 
     /**
@@ -278,10 +285,14 @@ class LiveChatService
                 ->get();
 
             foreach ($conversations as $conversation) {
-                $this->deleteConversation($conversation);
+                $this->deleteConversation($conversation, broadcastBadge: false);
                 $deleted++;
             }
         } while ($conversations->isNotEmpty());
+
+        if ($deleted > 0) {
+            $this->broadcastUnreadBadge();
+        }
 
         return $deleted;
     }
@@ -298,6 +309,8 @@ class LiveChatService
 
     public function markReadByAdmin(LiveChatConversation $conversation): void
     {
+        $hadUnread = (int) $conversation->unread_admin_count > 0;
+
         $conversation->update(['unread_admin_count' => 0]);
         LiveChatMessage::query()
             ->where('live_chat_conversation_id', $conversation->id)
@@ -305,6 +318,10 @@ class LiveChatService
             ->where('sender_type', '!=', 'system')
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
+
+        if ($hadUnread) {
+            $this->broadcastUnreadBadge();
+        }
     }
 
     public function setOperatorAvailability(Admin $admin, bool $available): Admin
@@ -314,8 +331,7 @@ class LiveChatService
             'live_chat_available_at' => $available ? now() : null,
         ]);
 
-        $this->refreshOperatorsCache();
-        event(new LiveChatOperatorsUpdated($this->availableOperators()));
+        $this->refreshOperatorsCache(forceBroadcast: true);
 
         return $admin->fresh();
     }
@@ -327,6 +343,7 @@ class LiveChatService
         }
 
         $admin->update(['live_chat_available_at' => now()]);
+        // Broadcast only when stale operators drop out of the live list.
         $this->refreshOperatorsCache();
     }
 
@@ -337,10 +354,20 @@ class LiveChatService
         });
     }
 
-    public function refreshOperatorsCache(): void
+    /**
+     * @return array<int, array{id:int, full_name:string, avatar:?string}>
+     */
+    public function refreshOperatorsCache(bool $forceBroadcast = false): array
     {
+        $previousIds = collect(Cache::get(self::OPERATORS_CACHE_KEY, []))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->sort()
+            ->values()
+            ->all();
+
         // Expire stale heartbeats (90s)
-        Admin::query()
+        $expired = Admin::query()
             ->where('live_chat_available', true)
             ->where(function ($q) {
                 $q->whereNull('live_chat_available_at')
@@ -352,7 +379,21 @@ class LiveChatService
             ]);
 
         Cache::forget(self::OPERATORS_CACHE_KEY);
-        Cache::put(self::OPERATORS_CACHE_KEY, $this->queryAvailableOperators(), 30);
+        $operators = $this->queryAvailableOperators();
+        Cache::put(self::OPERATORS_CACHE_KEY, $operators, 30);
+
+        $nextIds = collect($operators)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($forceBroadcast || $expired > 0 || $previousIds !== $nextIds) {
+            event(new LiveChatOperatorsUpdated($operators));
+        }
+
+        return $operators;
     }
 
     public function assertVisitorOwns(LiveChatConversation $conversation, LiveChatVisitor $visitor): void
@@ -492,6 +533,11 @@ class LiveChatService
             'sender_type' => 'system',
             'sender_id' => null,
         ]);
+    }
+
+    private function broadcastUnreadBadge(string $sound = 'none'): void
+    {
+        SidebarUpdate::dispatch('live_chat', $sound);
     }
 
     private function generateCode(): string

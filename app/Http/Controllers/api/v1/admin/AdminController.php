@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\api\v1\admin;
 
-use App\Events\LiveChatOperatorsUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminAvatarUploadRequest;
 use App\Http\Requests\StoreAdminRequest;
@@ -209,8 +208,6 @@ class AdminController extends Controller
             return;
         }
 
-        $liveChat = app(LiveChatService::class);
-        $liveChat->refreshOperatorsCache();
-        event(new LiveChatOperatorsUpdated($liveChat->availableOperators()));
+        app(LiveChatService::class)->refreshOperatorsCache(forceBroadcast: true);
     }
 }

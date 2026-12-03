@@ -39,6 +39,9 @@ class SidebarUpdate implements ShouldBroadcastNow
             'metal_order' => \App\Models\MetalOrder::where('status', 'pending')->count(),
             'bank_account' => \App\Models\MetalTraderBankAccount::where('status', 'pending')->count(),
             'fiat_withdrawal' => \App\Models\MetalTraderFiatWithdrawal::where('status', 'pending')->count(),
+            'live_chat' => (int) \App\Models\LiveChatConversation::query()
+                ->whereIn('status', \App\Constants\LiveChatStatus::openStatuses())
+                ->sum('unread_admin_count'),
             default => 0,
         };
 

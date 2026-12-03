@@ -94,6 +94,10 @@ class LiveChatController extends Controller
     {
         $visitor = $request->attributes->get('live_chat_visitor');
 
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => $this->normalizeMobilePhone((string) $request->input('phone'))]);
+        }
+
         $data = $request->validate([
             'source' => 'required|in:zarenta,pnl',
             'name' => 'required|string|min:2|max:120',
@@ -233,5 +237,29 @@ class LiveChatController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Accepts 0938..., 938..., +98938..., 98938... and normalizes to 09XXXXXXXXX.
+     */
+    private function normalizeMobilePhone(string $phone): string
+    {
+        $persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+        $arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+        $english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+        $phone = str_replace($persian, $english, $phone);
+        $phone = str_replace($arabic, $english, $phone);
+        $phone = preg_replace('/\D+/', '', $phone) ?? '';
+
+        if (str_starts_with($phone, '98') && strlen($phone) === 12) {
+            $phone = '0' . substr($phone, 2);
+        }
+
+        if (strlen($phone) === 10 && str_starts_with($phone, '9')) {
+            $phone = '0' . $phone;
+        }
+
+        return $phone;
     }
 }

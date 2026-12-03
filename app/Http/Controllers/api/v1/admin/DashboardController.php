@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\api\v1\admin;
 
+use App\Constants\LiveChatStatus;
 use App\Http\Controllers\Controller;
+use App\Models\LiveChatConversation;
 use App\Models\MetalItem;
 use App\Models\MetalItemGroup;
 use App\Models\MetalOrder;
@@ -36,6 +38,12 @@ class DashboardController extends Controller
             [
                 'type' => 'fiat_withdrawal',
                 'count' => MetalTraderFiatWithdrawal::where('status', 'pending')->count(),
+            ],
+            [
+                'type' => 'live_chat',
+                'count' => (int) LiveChatConversation::query()
+                    ->whereIn('status', LiveChatStatus::openStatuses())
+                    ->sum('unread_admin_count'),
             ],
         ]);
     }
